@@ -92,8 +92,8 @@ msgstr "Whisk"
 
 #.STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.2
 msgctxt "STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.2"
-msgid "Elite level 1 unlock at Prestihatitator"
-msgstr "Elite 1 unlock - Reach max level and complete Elite training at the Training Station"
+msgid "Unlocks at Elite 1. Reach the level cap, then craft the promotion in the character crafting tab."
+msgstr "Unlocks at Elite 1. Reach the level cap, then craft the promotion in the character crafting tab."
 
 #STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.2.1
 msgctxt "STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.2.1"
@@ -112,8 +112,8 @@ msgstr "Anatta"
 
 #.STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.3
 msgctxt "STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.3"
-msgid "Elite level 2 unlock at Shadow Manipulator"
-msgstr "Elite 2 unlock - Reach max level and complete Elite training at the Training Station"
+msgid "Unlocks at Elite 2. Reach the level cap, then craft the promotion in the character crafting tab."
+msgstr "Unlocks at Elite 2. Reach the level cap, then craft the promotion in the character crafting tab."
 
 #STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.3.1
 msgctxt "STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.3.1"

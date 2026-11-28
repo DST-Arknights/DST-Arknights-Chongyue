@@ -24,7 +24,7 @@ local function SayActivateVoice(inst)
   -- 1-4随机
   local random = math.random(1, 4)
   local key = "CHONGYUE_SKILL_ACTIVATE_" .. random
-  SayAndVoice(inst, key, { text = false })
+  SayAndVoice(inst, key, { text = false, voice_channel = "cy_skillsn" })
 end
 
 local SKILL3_LIGHT_MAX_STACKS = 5
@@ -47,7 +47,7 @@ local function OnSkill1HitOther(inst, data)
   if not skill then return end
   if not skill:IsActivating() then return end
   if not IsUnarmed(inst) then return end
-  local fxCount = skill._currentActiveCostStacks
+  local fxCount = skill:GetState("activeCostStacks") or 1
   for i = 1, fxCount do
     local target = data.target
     local fx = SpawnPrefab("chongyue_skill1_hit_fx")
@@ -58,9 +58,12 @@ local function OnSkill1HitOther(inst, data)
     fx.Transform:SetPosition(x, y, z)
   end
   if inst[Skill1CutBulletTaskSymbol] then return end
+  local activateCount = skill:GetActivateCount()
   inst[Skill1CutBulletTaskSymbol] = inst:DoTaskInTime(0, function()
     inst[Skill1CutBulletTaskSymbol] = nil
-    skill:CutBullet()
+    if skill:IsActivating() and skill:GetActivateCount() == activateCount then
+      skill:CutBullet()
+    end
   end)
 end
 
@@ -71,7 +74,7 @@ local function RefreshSkill1DamageBonus(skill)
   local inst = skill.inst
   local adder = GetChongyueDamageAdder(inst)
   if skill:IsActivating() and IsUnarmed(inst) then
-    local stacks = skill._currentActiveCostStacks or 1
+    local stacks = skill:GetState("activeCostStacks") or 1
     adder:SetModifier(skill, skill:GetLevelParams().damageMultiplier * stacks - 1)
   else
     adder:RemoveModifier(skill)
@@ -79,7 +82,7 @@ local function RefreshSkill1DamageBonus(skill)
 end
 
 local function OnSkill1Install(skill)
-  skill._currentActiveCostStacks = 1
+  skill:SetState("activeCostStacks", 1)
   skill:ListenForEvent("onhitother", GenSkillHitRecoveryEnergyListener(skill))
   skill:ListenForEventWhileActivating("onhitother", OnSkill1HitOther)
   -- 激活/结束/读档恢复的加法器刷新由配置接口 OnActivateEffect/OnDeactivate 处理; 这里只处理装备切换
@@ -93,9 +96,9 @@ local function OnSkill1Activate(skill)
     skill.data.activationStacks = 0
     -- 修改了skill.data.activationStacks, 需要手动同步状态
     skill:SyncStatus()
-    skill._currentActiveCostStacks = maxActivationStacks
+    skill:SetState("activeCostStacks", maxActivationStacks)
   else
-    skill._currentActiveCostStacks = 1
+    skill:SetState("activeCostStacks", 1)
   end
   skill.inst.SoundEmitter:PlaySound("cy_music/se2/skill1")
   SayActivateVoice(skill.inst)
@@ -125,7 +128,7 @@ local function SetupSkill3Interface(skill)
   local inst = skill.inst
   skill:SetState("lightStack", 0)
   function skill:ShouldAutoActivated()
-    return skill:GetActivateCount() >= SKILL3_LIGHT_MAX_STACKS
+    return skill:IsUnlocked() and skill:GetActivateCount() >= SKILL3_LIGHT_MAX_STACKS
   end
 
   function skill:IsAutoActivated()
@@ -188,7 +191,7 @@ local function SetupSkill3Interface(skill)
   end
 
   function skill:AddLightStack()
-    skill:SetState("lightStack", math.min(skill:GetState("lightStack") + 1, SKILL3_LIGHT_MAX_STACKS))
+    skill:SetState("lightStack", math.min((skill:GetState("lightStack") or 0) + 1, SKILL3_LIGHT_MAX_STACKS))
     self:KeepLightStackMoment()
     self:UpdateLightStack()
   end
@@ -199,7 +202,7 @@ local function SetupSkill3Interface(skill)
   end
 
   function skill:UpdateLightStack()
-    local lightStack = skill:GetState("lightStack")
+    local lightStack = skill:GetState("lightStack") or 0
     if lightStack == 0 then
       skill.lightFx.Light:Enable(false)
     else
@@ -215,9 +218,8 @@ local function SetupSkill3Interface(skill)
       if lightStack >= i then
         if not self.stackFxs[i] then
           local fx = SpawnPrefab("chongyue_skill3_stacks_fx_" .. i)
-          local x, y, z = skill.inst.Transform:GetWorldPosition()
           fx.entity:SetParent(skill.inst.entity)
-          fx.Transform:SetPosition(x, y, z)
+          fx.Transform:SetPosition(0, 2, 0)
           self.stackFxs[i] = fx
         end
       else
@@ -258,9 +260,12 @@ local function OnSkill3HitOther(inst, data)
   if not skill then return end
   if inst[Skill3CutBulletTaskSymbol] then return end
   -- 允许一帧内重复触发. 事件延时帧保证不会连锁反应
+  local activateCount = skill:GetActivateCount()
   inst[Skill3CutBulletTaskSymbol] = inst:DoTaskInTime(0, function()
     inst[Skill3CutBulletTaskSymbol] = nil
-    skill:CutBullet()
+    if skill:IsActivating() and skill:GetActivateCount() == activateCount then
+      skill:CutBullet()
+    end
   end)
 end
 
@@ -280,23 +285,35 @@ local function OnSkill3Install(skill)
   skill:ListenForEvent("unequip", function()
     skill:RefreshAutoAttackRangeByWeaponState()
   end)
-  skill:HookFunction(inst.components.combat, "DoAttack",
+  skill:HookFunctionWhileUnlocked(inst.components.combat, "DoAttack",
     function(next, self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
-      if not target then
+      target = target or self.target
+      if not target or not IsUnarmed(inst) then
         return next(self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
       end
-      if skill:IsAutoActivated() and IsUnarmed(inst) then
+      -- 与原版 DoAttack 的临时距离/位置检查一致，落空时保留技能弹数。
+      local oldRange, oldPos = self.temprange, self.temppos
+      self.temprange = instrangeoverride or oldRange
+      self.temppos = instpos or oldPos
+      local canHit = self:CanHitTarget(target, weapon or self:GetWeapon())
+      self.temprange, self.temppos = oldRange, oldPos
+      if not canHit or self.AOEarc then
+        return next(self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
+      end
+      if skill:IsAutoActivated() then
         skill:TryActivate()
         -- 自动触发的情况下, 0.5秒后追加一次攻击
         for i = 1, skill:GetLevelParams().additionalAttack do
           inst:DoTaskInTime(0.5 + 0.5 * (i - 1), function()
-            if target:IsValid() and inst.replica.combat:IsValidTarget(target) then
+            if not skill._removing and skill:IsUnlocked() and IsUnarmed(inst)
+                and not inst.components.health:IsDead()
+                and target:IsValid() and inst.replica.combat:IsValidTarget(target) then
               next(self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
             end
           end)
         end
       end
-      if skill:IsActivating() and IsUnarmed(inst) then
+      if skill:IsActivating() then
         -- 下次攻击: 主目标的普攻合并进 AOE, 主目标与周围都造成 aoeDamageMultiplier(4.0) 倍伤害
         skill:DoSkillAreaAttack(target:GetPosition(), target)
         skill:CutBullet()
@@ -315,7 +332,7 @@ local function OnSkill3Install(skill)
   skill.lightPeriodicTask = inst:DoPeriodicTask(1, function()
     local params = skill:GetLevelParams()
     if GetTime() - skill.markedTimeForLight > params.outOfCombatKeepLightStackMomentDuration then
-      skill:SetState("lightStack", math.max(0, skill:GetState("lightStack") - 1))
+      skill:SetState("lightStack", math.max(0, (skill:GetState("lightStack") or 0) - 1))
       skill:UpdateLightStack()
       skill:KeepLightStackMoment()
     end
@@ -357,6 +374,12 @@ end
 
 local function OnSkill3Deactivate(skill)
   skill:TryUnlockAutoActivate()
+end
+
+local function OnSkill3Locked(skill)
+  skill:SetAutoActivated(false)
+  skill:DisableAutoAttackRange()
+  skill:UpdateLightStack()
 end
 
 local function OnSkill3Load(skill, data)
@@ -452,6 +475,8 @@ local skillConfig = { {
   OnRemove = OnSkill3Remove,
   OnActivate = OnSkill3Activate,
   OnDeactivate = OnSkill3Deactivate,
+  OnUnlocked = function(skill) skill:TryUnlockAutoActivate() end,
+  OnLocked = OnSkill3Locked,
   OnLoad = OnSkill3Load,
   levels = { {
     desc = STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE[3][1],
@@ -477,29 +502,45 @@ for _, skill in ipairs(skillConfig) do
   RegisterArkSkill(skill)
 end
 
--- 3技能的攻击范围显示
+local function RemoveSkill3AttackRangeFx(inst)
+  if inst._chongyue_skill3_attack_range_fx then
+    inst._chongyue_skill3_attack_range_fx:Remove()
+    inst._chongyue_skill3_attack_range_fx = nil
+  end
+end
+
+local function OnSkill3AttackRangeDirty(inst)
+  local value = inst._chongyue_skill3_attack_range:value()
+  local parent = inst._parent or inst.entity:GetParent()
+  if value <= 0 or parent == nil then
+    RemoveSkill3AttackRangeFx(inst)
+    return
+  end
+  local fx = inst._chongyue_skill3_attack_range_fx
+  if fx == nil then
+    fx = SpawnPrefab("reticuleaoecatapultwakeup")
+    fx.Transform:SetNoFaced()
+    fx.entity:SetParent(parent.entity)
+    fx.Transform:SetPosition(0, 0, 0)
+    fx.AnimState:SetOrientation(ANIM_ORIENTATION.OnGround)
+    inst._chongyue_skill3_attack_range_fx = fx
+  end
+  fx.AnimState:SetScale(value / 10, value / 10)
+end
+
+-- 3技能的攻击范围显示。
 AddPrefabPostInit("player_classified", function(inst)
   inst._chongyue_skill3_attack_range = net_float(inst.GUID, "chongyue_skill3_attack_range",
     "chongyue_skill3_attack_range_dirty")
-  inst:ListenForEvent("chongyue_skill3_attack_range_dirty", function()
-    local value = inst._chongyue_skill3_attack_range:value()
-    if inst._parent then
-      if value <= 0 then
-        if inst._chongyue_skill3_attack_range_fx then
-          inst._chongyue_skill3_attack_range_fx:Remove()
-          inst._chongyue_skill3_attack_range_fx = nil
-        end
-        return
-      end
-      if not inst._chongyue_skill3_attack_range_fx then
-        inst._chongyue_skill3_attack_range_fx = SpawnPrefab("reticuleaoecatapultwakeup")
-        inst._chongyue_skill3_attack_range_fx.Transform:SetNoFaced()
-        inst._chongyue_skill3_attack_range_fx.entity:SetParent(inst._parent.entity)
-        inst._chongyue_skill3_attack_range_fx.AnimState:SetOrientation(ANIM_ORIENTATION.OnGround)
-      end
-      -- 基准大小16
-      inst._chongyue_skill3_attack_range_fx.AnimState:SetScale(value / 10, value / 10)
-    end
-    -- WARN: 这里本来应该继续做AttachClassified双向劫持保证数据同步的, 但这里时差不太会导致问题, 就先这样了
-  end)
+  if TheNet:IsDedicated() then return end
+  inst:ListenForEvent("chongyue_skill3_attack_range_dirty", OnSkill3AttackRangeDirty)
+  inst:ListenForEvent("onremove", RemoveSkill3AttackRangeFx)
+  if TheWorld.ismastersim then
+    inst:DoTaskInTime(0, OnSkill3AttackRangeDirty)
+  else
+    ArkHookFunction(inst, "OnEntityReplicated", function(next, classified)
+      next(classified)
+      OnSkill3AttackRangeDirty(classified)
+    end)
+  end
 end)

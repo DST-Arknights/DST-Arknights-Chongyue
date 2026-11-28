@@ -6,9 +6,11 @@ local function Add_Qzbs(self)
 	end
 
 	self.chongyue_qzbs = self:AddChild(QzbsBadge(self.owner))
-	--self.chongyue_qzbs:SetPosition(-240, 20, 0)
+	if self.isghostmode or self.owner:HasTag("playerghost") then
+		self.chongyue_qzbs:Hide()
+	end
 
-	self.owner:DoTaskInTime(0.5, function()
+	self.inst:DoTaskInTime(0.5, function()
 		local x1, y1, z1 = self.stomach:GetPosition():Get()
 		local x2, y2, z2 = self.brain:GetPosition():Get()
 		local x3, y3, z3 = self.heart:GetPosition():Get()
@@ -30,19 +32,14 @@ local function Add_Qzbs(self)
 		end
 	end)
 	--死亡时候的隐藏
-	local old_SetGhostMode = self.SetGhostMode
-	function self:SetGhostMode(ghostmode, ...)
-		old_SetGhostMode(self, ghostmode, ...)
+	ArkHookFunction(self, "SetGhostMode", function(next, self, ghostmode, ...)
+		next(self, ghostmode, ...)
 		if ghostmode then
-			if self.chongyue_qzbs ~= nil then
-				self.chongyue_qzbs:Hide()
-			end
+			self.chongyue_qzbs:Hide()
 		else
-			if self.chongyue_qzbs ~= nil then
-				self.chongyue_qzbs:Show()
-			end
+			self.chongyue_qzbs:Show()
 		end
-	end
+	end)
 end
 AddClassPostConstruct("widgets/statusdisplays", Add_Qzbs)
 

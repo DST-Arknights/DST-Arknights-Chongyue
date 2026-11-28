@@ -21,4 +21,12 @@ function ChongyueQzbsReplica:SetCurrent(current)
   self.state.current = current
 end
 
+function ChongyueQzbsReplica:GetMax()
+  return self.state.max
+end
+
+function ChongyueQzbsReplica:GetCurrent()
+  return self.state.current
+end
+
 return ChongyueQzbsReplica

@@ -3,11 +3,11 @@ local function OnTalent1Install(talent)
 
   function talent:MarkTarget(target)
     if not talent:IsUnlocked() then return end
+    if not target:IsValid() or (target.components.health and target.components.health:IsDead()) then return end
     local params = talent:GetLevelParams()
     target:AddTag("an_end_to_war_marked")
     if not target._end_to_war_fx then
       local fx = SpawnPrefab("chongyue_talent1_fx")
-      fx.entity:SetParent(target.entity)
       local fxSymbol = AddAliveFx(target, fx)
       target._end_to_war_fx = fxSymbol
     end
@@ -56,36 +56,27 @@ local function OnTalent2Install(talent)
   local inst = talent.inst
   local KEEP_SKILL_COUNT_TIME = 0.2
   local COUNT_RESET_TIME = 0.2
-  local killCountSymbol = Symbol("all_are_guests_kill_count")
-  local killTaskSymbol = Symbol("all_are_guests_kill_task")
-  inst[killCountSymbol] = 0
   talent:ListenForEventWhileUnlocked("killed", function (inst, data)
     local ark_skill_comp = inst.components.ark_skill
     if not ark_skill_comp then return end
     local needCount = false
     local skills = ark_skill_comp:GetAllSkills()
     for _, skill in ipairs(skills) do
-      if skill:IsActivating() or ((GetTime() - (skill:GetLastDeactivateTime() or 999)) < KEEP_SKILL_COUNT_TIME) then
+      local lastDeactivateTime = skill:GetLastDeactivateTime()
+      if skill:IsActivating() or (lastDeactivateTime ~= nil and GetTime() - lastDeactivateTime < KEEP_SKILL_COUNT_TIME) then
         needCount = true
         break
       end
     end
-    if needCount then
-      inst[killCountSymbol] = inst[killCountSymbol] + 1
-    else
-      inst[killCountSymbol] = 0
-      return
-    end
-    if inst[killTaskSymbol] then return end
-    inst[killTaskSymbol] = inst:DoTaskInTime(COUNT_RESET_TIME, function()
+    if not needCount or talent._killRechargeTask then return end
+    talent._killRechargeTask = inst:DoTaskInTime(COUNT_RESET_TIME, function()
+      talent._killRechargeTask = nil
       local params = talent:GetLevelParams()
-      if inst[killCountSymbol] >= 1 then
-        for _, skill in ipairs(skills) do
+      if talent:IsUnlocked() and inst.components.ark_skill then
+        for _, skill in ipairs(inst.components.ark_skill:GetAllSkills()) do
           skill:AddEnergyProgress(params.skillEnergy)
         end
       end
-      inst[killTaskSymbol] = nil
-      inst[killCountSymbol] = 0
     end)
   end)
   function talent:RefreshTalent2AttackSpeedMultiplier()
@@ -94,7 +85,7 @@ local function OnTalent2Install(talent)
       local params = talent:GetLevelParams()
       inst.components.combat.attackspeedmodifiers:SetModifier(inst, params.unarmedAttackSpeedMultiplier, key)
     else
-      inst.components.combat.attackspeedmodifiers:SetModifier(inst, 1, key)
+      inst.components.combat.attackspeedmodifiers:RemoveModifier(inst, key)
     end
   end
   talent:ListenForEventWhileUnlocked("equip", function()
@@ -110,6 +101,10 @@ local function OnTalent2Unlocked(talent)
 end
 
 local function OnTalent2Locked(talent)
+  if talent._killRechargeTask then
+    talent._killRechargeTask:Cancel()
+    talent._killRechargeTask = nil
+  end
   talent:RefreshTalent2AttackSpeedMultiplier()
 end
 

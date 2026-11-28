@@ -93,8 +93,8 @@ msgstr "拂尘"
 
 #.STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.2
 msgctxt "STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.2"
-msgid "Elite level 1 unlock at Prestihatitator"
-msgstr "-精英化一解锁\n-等级满级后到训练站完成精英化"
+msgid "Unlocks at Elite 1. Reach the level cap, then craft the promotion in the character crafting tab."
+msgstr "-精英化一解锁\n-等级满级后在角色制作栏完成精英化"
 
 #STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.2.1
 msgctxt "STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.2.1"
@@ -113,8 +113,8 @@ msgstr "我无"
 
 #.STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.3
 msgctxt "STRINGS.UI.ARK_SKILL.LOCKED_DESC.CHONGYUE.3"
-msgid "Elite level 2 unlock at Shadow Manipulator"
-msgstr "-精英化二解锁\n-等级满级后到训练站完成精英化"
+msgid "Unlocks at Elite 2. Reach the level cap, then craft the promotion in the character crafting tab."
+msgstr "-精英化二解锁\n-等级满级后在角色制作栏完成精英化"
 
 #STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.3.1
 msgctxt "STRINGS.UI.ARK_SKILL.LEVEL_DESC.CHONGYUE.3.1"

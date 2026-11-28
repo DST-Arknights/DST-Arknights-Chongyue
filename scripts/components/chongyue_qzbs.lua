@@ -131,14 +131,11 @@ end
 
 function ChongyueQzbs:OnLoad(data)
   if data then
-    if data.current then
-      self.current = data.current
+    if data.max ~= nil then
+      self:SetMax(data.max)
     end
-    if data.max then
-      self.max = data.max
-      if self.current > self.max then
-        self.current = self.max
-      end
+    if data.current ~= nil then
+      self:SetCurrent(data.current, { skip_pause = true })
     end
   end
   self:ApplyCurrent()
@@ -148,6 +145,10 @@ function ChongyueQzbs:OnRemoveFromEntity()
   if self.loss_task then
     self.loss_task:Cancel()
     self.loss_task = nil
+  end
+  if self._applyTask then
+    self._applyTask:Cancel()
+    self._applyTask = nil
   end
 end
 

@@ -10,7 +10,7 @@ local assets = {
 
 local CURRENT_MIGRATION_VERSION = 1
 
-local function InstallDefaultSKills(inst)
+local function InstallDefaultSkills(inst)
   inst.components.ark_skill:AddSkill("chongyue_skill1")
   inst.components.ark_skill:AddSkill("chongyue_skill2")
   inst.components.ark_skill:AddSkill("chongyue_skill3")
@@ -34,21 +34,6 @@ for k, v in pairs(TUNING.GAMEMODE_STARTING_ITEMS) do
   start_inv[string.lower(k)] = v.CHONGYUE
 end
 local prefabs = FlattenTree(start_inv, true)
-local function OnLoad(inst, data)
-  inst:ListenForEvent("ms_respawnedfromghost", onbecamehuman)
-  inst:ListenForEvent("ms_becameghost", onbecameghost)
-
-  if inst:HasTag("playerghost") then
-    onbecameghost(inst)
-  else
-    onbecamehuman(inst)
-  end
-  -- 小于等1版本的安装技能
-  if data == nil or data.current_migration_version == nil or data.current_migration_version < 1 then
-    InstallDefaultSKills(inst)
-  end
-end
-
 local function OnApplyQzbs(inst, current)
   -- 工具效率
   local workBonus = (75 + current) / 100
@@ -62,9 +47,10 @@ local function OnApplyQzbs(inst, current)
   inst.components.combat.defaultdamageaddmodifiers:SetModifier(inst, current, 'chongyue_qzbs')
 end
 
-local function OnHungerDelta(inst, data)
-  if not inst.components.chongyue_qzbs or data == nil then return end
-  if data.newpercent > TUNING.CHONGYUE.NOGOOD_MAX or data.newpercent < TUNING.CHONGYUE.NOGOOD_MIN then
+local function OnHungerDelta(inst)
+  if not inst.components.chongyue_qzbs then return end
+  local percent = inst.components.hunger:GetPercent()
+  if percent > TUNING.CHONGYUE.NOGOOD_MAX or percent < TUNING.CHONGYUE.NOGOOD_MIN then
     inst.components.chongyue_qzbs:SetLossRate(1.5)
   else
     inst.components.chongyue_qzbs:SetLossRate(1)
@@ -107,9 +93,22 @@ local function OnSave(inst, data)
   data.current_migration_version = CURRENT_MIGRATION_VERSION
 end
 
+local function OnLoad(inst, data)
+  if inst:HasTag("playerghost") then
+    onbecameghost(inst)
+  elseif data == nil or data.chongyue_qzbs == nil or data.chongyue_qzbs.current == nil then
+    onbecamehuman(inst)
+  end
+  OnHungerDelta(inst)
+  if data == nil or data.current_migration_version == nil or data.current_migration_version < CURRENT_MIGRATION_VERSION then
+    InstallDefaultSkills(inst)
+  end
+end
+
 local function OnNewSpawn(inst) --玩家初次降临时
-  OnLoad(inst)
-  InstallDefaultSKills(inst)
+  onbecamehuman(inst)
+  OnHungerDelta(inst)
+  InstallDefaultSkills(inst)
 end
 ----
 local CommonPostInit = function(inst)
@@ -170,9 +169,11 @@ local MasterPostInit = function(inst)
 
   inst:ListenForEvent("hungerdelta", OnHungerDelta)
   inst:ListenForEvent("onhitother", OnHitOther)
+  inst:ListenForEvent("ms_respawnedfromghost", onbecamehuman)
+  inst:ListenForEvent("ms_becameghost", onbecameghost)
 
   inst.OnSave = OnSave
   inst.OnLoad = OnLoad
   inst.OnNewSpawn = OnNewSpawn
 end
-return MakePlayerCharacter("chongyue", prefabs, assets, CommonPostInit, MasterPostInit, prefabs)
+return MakePlayerCharacter("chongyue", prefabs, assets, CommonPostInit, MasterPostInit)

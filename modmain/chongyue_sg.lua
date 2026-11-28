@@ -1,14 +1,15 @@
+local PUNCH_ATTACK_ANIMS = {
+  "chongyue_punch_attack_a",
+  "chongyue_punch_attack_b",
+}
+
 local function NextPunchAttackAnim(inst)
-  local attackLoopAnim = {
-    "chongyue_punch_attack_a",
-    "chongyue_punch_attack_b",
-  }
   if not inst._chongyue_punchattack_anim_index then
     inst._chongyue_punchattack_anim_index = 1
   else
-    inst._chongyue_punchattack_anim_index = (inst._chongyue_punchattack_anim_index % #attackLoopAnim) + 1
+    inst._chongyue_punchattack_anim_index = (inst._chongyue_punchattack_anim_index % #PUNCH_ATTACK_ANIMS) + 1
   end
-  return attackLoopAnim[inst._chongyue_punchattack_anim_index]
+  return PUNCH_ATTACK_ANIMS[inst._chongyue_punchattack_anim_index]
 end
 
 local function IsSkillActivating(inst, skill_name)
@@ -22,11 +23,11 @@ local function IsSkillActivating(inst, skill_name)
   return false
 end
 
-AddStategraphPostInit("wilson", function(sg)
-  local OldAttackOnEnter = sg.states["attack"].onenter
-  sg.states["attack"].onenter = function(inst, ...)
-    OldAttackOnEnter(inst, ...)
-    if inst:HasTag("chongyue") and IsSGPunchAttack(inst) then
+local function PatchPunchAttackAnimation(sg)
+  ArkHookFunction(sg.states["attack"], "onenter", function(next, inst, ...)
+    next(inst, ...)
+    -- 原版 onenter 会在攻击冷却期间退回 idle，此时保留 idle 动画。
+    if inst.sg.currentstate == sg.states["attack"] and inst:HasTag("chongyue") and IsSGPunchAttack(inst) then
       local punchAttackAnim = "punch"
       if IsSkillActivating(inst, "chongyue_skill3") then
         punchAttackAnim = "chongyue_skill_3_loop_a"
@@ -37,26 +38,11 @@ AddStategraphPostInit("wilson", function(sg)
       end
       inst.AnimState:PlayAnimation(punchAttackAnim, false)
     end
-  end
-end)
+  end)
+end
 
-AddStategraphPostInit("wilson_client", function(sg)
-  local OldAttackOnEnter = sg.states["attack"].onenter
-  sg.states["attack"].onenter = function(inst, ...)
-    OldAttackOnEnter(inst, ...)
-    if inst:HasTag("chongyue") and IsSGPunchAttack(inst) then
-      local punchAttackAnim = "punch"
-      if IsSkillActivating(inst, "chongyue_skill3") then
-        punchAttackAnim = "chongyue_skill_3_loop_a"
-      elseif IsSkillActivating(inst, "chongyue_skill1") then
-        punchAttackAnim = "chongyue_skill_1"
-      else
-        punchAttackAnim = NextPunchAttackAnim(inst)
-      end
-      inst.AnimState:PlayAnimation(punchAttackAnim, false)
-    end
-  end
-end)
+AddStategraphPostInit("wilson", PatchPunchAttackAnimation)
+AddStategraphPostInit("wilson_client", PatchPunchAttackAnimation)
 
 local AOE_MUST_TAGS = { "_combat" }
 local AOE_CANT_TAGS = { "INLIMBO", "wall", "companion", "DECOR", "invisible", "notarget", "noattack", "playerghost",
@@ -84,7 +70,7 @@ local function ChongyueSkill2AoeAttack(inst, range, validFn, damageBonus)
 end
 
 -- 技能2 抬手: 命中所有目标并触发止戈(标记); 只有触发时已有止戈标记的目标才浮空.
--- 不造成伤害, 伤害统一在放手段一次性结算. 返回触发前已标记的目标(供放手段额外 480% 结算)
+-- 不造成伤害，伤害统一在放手段结算，返回触发前已标记的目标供额外伤害结算。
 local function ChongyueSkill2MarkAndFloat(inst, range)
   local x, y, z = inst.Transform:GetWorldPosition()
   local targets = TheSim:FindEntities(x, y, z, range, AOE_MUST_TAGS, AOE_CANT_TAGS)
@@ -123,6 +109,10 @@ local chongyue_skill2 = State({
     inst.Physics:Stop()
     inst.components.grue:AddImmunity("chongyue_skill2")
     inst.components.talker:IgnoreAll("chongyue_skill2")
+    inst.sg.statemem.wasMapEnabled = inst.components.playercontroller.is_map_enabled
+    inst.sg.statemem.wasControllerEnabled = inst.components.playercontroller.classified.iscontrollerenabled:value()
+    inst.sg.statemem.wasInvincible = inst.components.health.invincible
+    inst.sg.statemem.skill2EffectsApplied = true
     inst.components.playercontroller:EnableMapControls(false)
     inst.components.playercontroller:Enable(false)
     inst.components.health:SetInvincible(true)
@@ -150,12 +140,12 @@ local chongyue_skill2 = State({
       fx1.Transform:SetPosition(x, y, z)
       local fx2 = SpawnPrefab("chongyue_skill2_fx_down")
       fx2.Transform:SetPosition(x, y, z)
-      -- 放手: 一次性结算. 所有目标吃 AOE; 触发前已有止戈标记的目标额外吃 480%
+      -- 放手: 一次性结算，已标记目标另加完整的额外伤害倍率。
       local markedEntities = inst.sg.statemem.skill2MarkedEntities or {}
       local targets = ChongyueSkill2AoeAttack(inst, params.aoeRange, nil, function(ent)
         local bonus = params.aoeDamageMultiplier - 1
         if table.contains(markedEntities, ent) then
-          bonus = bonus + (params.talentDamageMultiplier - 1)
+          bonus = bonus + params.talentDamageMultiplier
         end
         return bonus
       end)
@@ -183,11 +173,12 @@ local chongyue_skill2 = State({
     inst.sg:GoToState("idle", true)
   end,
   onexit = function(inst)
+    if not inst.sg.statemem.skill2EffectsApplied then return end
     inst.components.grue:RemoveImmunity("chongyue_skill2")
     inst.components.talker:StopIgnoringAll("chongyue_skill2")
-    inst.components.playercontroller:EnableMapControls(true)
-    inst.components.playercontroller:Enable(true)
-    inst.components.health:SetInvincible(false)
+    inst.components.playercontroller:EnableMapControls(inst.sg.statemem.wasMapEnabled)
+    inst.components.playercontroller:Enable(inst.sg.statemem.wasControllerEnabled)
+    inst.components.health:SetInvincible(inst.sg.statemem.wasInvincible)
   end,
 })
 AddStategraphState("wilson", chongyue_skill2)

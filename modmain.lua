@@ -43,14 +43,14 @@ AddReplicableComponent("chongyue_qzbs")
 modimport("modmain/chongyue_tuning")
 
 ArkLogger:DeclareLogger('INFO', 'chongyue')
-if LOC.GetLocaleCode() == "zh" then
-  local new = require("speech_chongyue")
-  STRINGS.CHARACTERS.CHONGYUE = MergeMaps(STRINGS.CHARACTERS.CHONGYUE, new)
-end
-RegisterPOFile(GetModConfigData("language"), {
+local textLanguage = RegisterPOFile(GetModConfigData("language"), {
     zh = "languages/chongyue_chinese_s.po",
     en = "languages/chongyue_english.po",
 })
+if textLanguage == "zh" then
+  local speech = require("speech_chongyue")
+  STRINGS.CHARACTERS.CHONGYUE = MergeMaps(STRINGS.CHARACTERS.CHONGYUE or {}, speech)
+end
 
 AddModCharacter("chongyue", "MALE") --人物性别定义
 

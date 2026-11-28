@@ -1,5 +1,4 @@
 local  Widget = require "widgets/widget"
-local  Image = require "widgets/image"
 local Text = require "widgets/text"
 
 local time = 30
@@ -20,13 +19,14 @@ local ui = Class(Widget, function(self, owner)
     self.desc:SetColour(50/255, 205/255, 50/255,1)
     self.desc:Hide()
 
-    owner:ListenForEvent("wxwb_st",function()
+    self.inst:ListenForEvent("wxwb_st",function()
         self:StartUp()
-    end)
+    end, owner)
 end)
 
 
 function ui:StartUp()
+    self.inst:KillTasks()
     self.desc:SetVAnchor(ANCHOR_MIDDLE)
     self.desc:SetHAnchor(ANCHOR_MIDDLE)
     self.desc:SetPosition(0, 0, 0)

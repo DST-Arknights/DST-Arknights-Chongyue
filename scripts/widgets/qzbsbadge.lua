@@ -1,11 +1,7 @@
 local Badge = require "widgets/badge"
-local UIAnim = require "widgets/uianim"
-
-local P1_TINT = { 248 / 255, 248 / 255, 255 / 255, 1 } --幽灵白
 local P2_TINT = { 255 / 255, 140 / 255, 0 / 255, 1 }   --橙色
 
-local Qzbs_Badge = Class(Badge, function(self, owner, art)
-    --Badge._ctor(self, "qzbs", owner)
+local Qzbs_Badge = Class(Badge, function(self, owner)
     Badge._ctor(self, nil, owner, P2_TINT, "cyhud", nil, nil, true)
 
     self.circleframe:GetAnimState():OverrideSymbol("icon", "cyhud", "brain")
@@ -16,10 +12,7 @@ local Qzbs_Badge = Class(Badge, function(self, owner, art)
 end)
 
 function Qzbs_Badge:SetMax(max)
-    if max == 0 then
-        max = 1
-    end
-    self.max = max
+    self.max = math.max(max, 1)
     self:SetPercent(self.current / self.max, self.max)
 end
 
