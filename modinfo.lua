@@ -19,29 +19,37 @@ name = T({
     zh = "重岳",
     en = "Chongyue",
 })
-version = "2.2.2" -- 版本号
+version = "2.2.3" -- 版本号
 
 -- 版本更新说明（由发布脚本自动维护，请勿手动编辑）
 local UPDATE_EN = [[
+v2.2.3 (2026-11-28)
+- Fixed skill voice lines sometimes going silent during consecutive casts and corrected unarmed attack animations in multiplayer.
+- Fixed Skill 1 charge stacks after loading a save and earlier attacks consuming the next skill use.
+- Skill 2 now applies its full bonus damage to targets already marked by An End to War and restores pre-cast controls and invincibility when it ends.
+- Fixed missed attacks incorrectly triggering or consuming Skill 3, as well as issues with its automatic follow-up attacks, range indicator, and stack visuals.
+- Fixed QZBS restoration after loading, hunger-based drain, and ghost-mode display, corrected talent-based skill recharge on kills, and updated Elite promotion hints.
+---
 v2.2.2 (2026-10-24)
 - QZBS now recharges 1 point at a time; each positive recovery costs at least 1 supply, with no recharge when under 1 supply remains or when QZBS is full; skill-first charging and QZBS loss-pause behavior are preserved.
 - Fixed a spawn crash for Chongyue with Nexus 2.12.1; QZBS supply charging now runs after the default skill handler and consumes only remaining supply.
 - The current version is now shown in both mod descriptions.
 - Migrated the dependency to Arknights Nexus.
----
-v2.2.1 (2026-10-01)
-- No user-visible changes.
 ]]
 
 local UPDATE_ZH = [[
+v2.2.3 (2026-11-28)
+- 修复连续施放技能时语音可能漏播的问题，并修正联机时空手攻击的动画。
+- 修复一技能强化层数的读档恢复，以及上一次攻击误耗下一次技能次数的问题。
+- 二技能对已有「止戈」标记的目标结算完整追加伤害，结束时恢复施放前的操作和无敌状态。
+- 修复三技能空挥误触发或消耗次数的问题，以及自动追击、范围提示和层数光效异常。
+- 修复百式读档、饥饿衰减和幽灵状态下的显示，修正天赋击杀回能判定，并更新精英化解锁提示。
+---
 v2.2.2 (2026-10-24)
 - QZBS 现在每次只充能 1 点；每次有效恢复至少消耗 1 点 supply，supply 不足 1 点或 QZBS 已满时不充能且不消耗；保留技能优先与 QZBS 损失暂停行为。
 - 修复 Chongyue 在 Nexus 2.12.1 下生成时崩溃的问题；QZBS 的 supply 充能现在排在默认技能处理器之后，仅消耗剩余 supply。
 - 两个模组描述中均显示当前版本号。
 - 依赖迁移至 Arknights Nexus。
----
-v2.2.1 (2026-10-01)
-- 无用户可见改动。
 ]]
 
 description = T({
