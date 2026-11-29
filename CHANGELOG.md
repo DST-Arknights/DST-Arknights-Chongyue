@@ -1,5 +1,11 @@
 # 版本更新记录
 
+## v2.2.4 (2026-11-29)
+
+- 修复二技能的标记、浮空和范围伤害，以及三技能的范围伤害和延迟追击误伤友军的问题。
+---
+- Fixed allies being marked, launched, or damaged by Skill 2, or hit by Skill 3's area damage and delayed follow-up strikes.
+
 ## v2.2.3 (2026-11-28)
 
 - 修复连续施放技能时语音可能漏播的问题，并修正联机时空手攻击的动画。
