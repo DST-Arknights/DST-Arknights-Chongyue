@@ -121,7 +121,7 @@ local function OnSkill2ActivateTest(skill)
   return true
 end
 
-local AOE_MUST_TAGS = { "_combat" }
+local Targeting = rawget(_G, "ArkTargeting")
 local AOE_CANT_TAGS = { "INLIMBO", "wall", "companion", "DECOR", "invisible", "notarget", "noattack", "playerghost",
   "player" }
 local function SetupSkill3Interface(skill)
@@ -232,13 +232,20 @@ local function SetupSkill3Interface(skill)
   end
 
   function skill:DoSkillAreaAttack(pos, excludeEnt)
+    if Targeting == nil then
+      return
+    end
     local params = skill:GetLevelParams()
-    local targets = TheSim:FindEntities(pos.x, pos.y, pos.z, params.aoeRange, AOE_MUST_TAGS, AOE_CANT_TAGS)
+    local targets = Targeting.FindHitTargets(inst, {
+      center = pos,
+      radius = params.aoeRange,
+      -- 主目标由普攻结算，避免重复命中。
+      filter = function(_, target) return target ~= excludeEnt and not target:HasAnyTag(unpack(AOE_CANT_TAGS)) end,
+    })
     local weapon = inst.components.combat:GetWeapon()
     local adder = GetChongyueDamageAdder(inst)
-    for i, ent in ipairs(targets) do
-      -- 下次攻击场景: 主目标由普攻承担 4.0 倍伤害, AOE 只覆盖周围, 避免重复命中
-      if ent ~= excludeEnt and inst.replica.combat:IsValidTarget(ent) then
+    for _, ent in ipairs(targets) do
+      if Targeting.CanHit(inst, ent) then
         -- 技能3 的 AOE 加成并入内部加法器, 与天赋加成加算
         adder:SetModifier("chongyue_skill3_aoe", params.aoeDamageMultiplier - 1)
         local dmg, spdmg = inst.components.combat:CalcDamage(ent, weapon, inst.components.combat.areahitdamagepercent)
@@ -288,7 +295,7 @@ local function OnSkill3Install(skill)
   skill:HookFunctionWhileUnlocked(inst.components.combat, "DoAttack",
     function(next, self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
       target = target or self.target
-      if not target or not IsUnarmed(inst) then
+      if not target or not IsUnarmed(inst) or Targeting == nil or not Targeting.CanHit(inst, target) then
         return next(self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
       end
       -- 与原版 DoAttack 的临时距离/位置检查一致，落空时保留技能弹数。
@@ -307,7 +314,7 @@ local function OnSkill3Install(skill)
           inst:DoTaskInTime(0.5 + 0.5 * (i - 1), function()
             if not skill._removing and skill:IsUnlocked() and IsUnarmed(inst)
                 and not inst.components.health:IsDead()
-                and target:IsValid() and inst.replica.combat:IsValidTarget(target) then
+                and Targeting.CanHit(inst, target) then
               next(self, target, weapon, projectile, stimuli, instancemult, instrangeoverride, instpos)
             end
           end)

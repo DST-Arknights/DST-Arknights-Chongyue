@@ -1,3 +1,5 @@
+local Targeting = rawget(_G, "ArkTargeting")
+
 local PUNCH_ATTACK_ANIMS = {
   "chongyue_punch_attack_a",
   "chongyue_punch_attack_b",
@@ -44,19 +46,26 @@ end
 AddStategraphPostInit("wilson", PatchPunchAttackAnimation)
 AddStategraphPostInit("wilson_client", PatchPunchAttackAnimation)
 
-local AOE_MUST_TAGS = { "_combat" }
 local AOE_CANT_TAGS = { "INLIMBO", "wall", "companion", "DECOR", "invisible", "notarget", "noattack", "playerghost",
   "player" }
 
-local function ChongyueSkill2AoeAttack(inst, range, validFn, damageBonus)
-  local x, y, z = inst.Transform:GetWorldPosition()
-  local targets = TheSim:FindEntities(x, y, z, range, AOE_MUST_TAGS, AOE_CANT_TAGS)
+local function FindSkill2Targets(inst, range)
+  if Targeting == nil then
+    return {}
+  end
+  return Targeting.FindHitTargets(inst, {
+    radius = range,
+    filter = function(_, target) return not target:HasAnyTag(unpack(AOE_CANT_TAGS)) end,
+  })
+end
+
+local function ChongyueSkill2AoeAttack(inst, range, damageBonus)
+  local targets = FindSkill2Targets(inst, range)
   local weapon = inst.components.combat:GetWeapon()
-  local validTargets = {}
+  local hitTargets = {}
   local adder = GetChongyueDamageAdder(inst)
-  for i, ent in ipairs(targets) do
-    if inst.replica.combat:IsValidTarget(ent) and (not validFn or validFn(ent)) then
-      table.insert(validTargets, ent)
+  for _, ent in ipairs(targets) do
+    if Targeting.CanHit(inst, ent) then
       -- 技能2 的 AOE 加成(倍率-1)并入内部加法器, 与天赋加成加算
       local targetBonus = FunctionOrValue(damageBonus, ent) or 0
       adder:SetModifier("chongyue_skill2_aoe", targetBonus)
@@ -64,30 +73,26 @@ local function ChongyueSkill2AoeAttack(inst, range, validFn, damageBonus)
       adder:RemoveModifier("chongyue_skill2_aoe")
       inst:PushEvent("onareaattackother", { target = ent, weapon = weapon, stimuli = nil })
       ent.components.combat:GetAttacked(inst, dmg, weapon, nil, spdmg)
+      table.insert(hitTargets, ent)
     end
   end
-  return validTargets
+  return hitTargets
 end
 
 -- 技能2 抬手: 命中所有目标并触发止戈(标记); 只有触发时已有止戈标记的目标才浮空.
 -- 不造成伤害，伤害统一在放手段结算，返回触发前已标记的目标供额外伤害结算。
 local function ChongyueSkill2MarkAndFloat(inst, range)
-  local x, y, z = inst.Transform:GetWorldPosition()
-  local targets = TheSim:FindEntities(x, y, z, range, AOE_MUST_TAGS, AOE_CANT_TAGS)
   local markedEntities = {}
   local talent1 = inst.components.ark_talent and inst.components.ark_talent:GetTalent("chongyue_talent1")
-  local hasTalent1 = talent1 and talent1:IsUnlocked()
-  for i, ent in ipairs(targets) do
-    if inst.replica.combat:IsValidTarget(ent) then
-      if hasTalent1 then
-        -- 触发前已有止戈标记的目标: 记录并浮空
-        if talent1:IsMarkedTarget(ent) then
-          table.insert(markedEntities, ent)
-          ApplyControl(ent, "chongyue_skill2_levitate", 0.5)
-        end
-        -- 命中的敌人必定触发止戈(标记), 供后续结算
-        talent1:MarkTarget(ent)
+  if talent1 and talent1:IsUnlocked() then
+    for _, ent in ipairs(FindSkill2Targets(inst, range)) do
+      -- 触发前已有止戈标记的目标: 记录并浮空
+      if talent1:IsMarkedTarget(ent) then
+        table.insert(markedEntities, ent)
+        ApplyControl(ent, "chongyue_skill2_levitate", 0.5)
       end
+      -- 命中的敌人必定触发止戈(标记), 供后续结算
+      talent1:MarkTarget(ent)
     end
   end
   return markedEntities
@@ -142,7 +147,7 @@ local chongyue_skill2 = State({
       fx2.Transform:SetPosition(x, y, z)
       -- 放手: 一次性结算，已标记目标另加完整的额外伤害倍率。
       local markedEntities = inst.sg.statemem.skill2MarkedEntities or {}
-      local targets = ChongyueSkill2AoeAttack(inst, params.aoeRange, nil, function(ent)
+      local targets = ChongyueSkill2AoeAttack(inst, params.aoeRange, function(ent)
         local bonus = params.aoeDamageMultiplier - 1
         if table.contains(markedEntities, ent) then
           bonus = bonus + params.talentDamageMultiplier

@@ -2,6 +2,9 @@
 GLOBAL.setmetatable(env, { __index = function(t, k) return GLOBAL.rawget(GLOBAL, k) end })
 
 assert(ARK_ITEM_PACKAGE_LOADED, "请安装前置模组：源枢 (Arknights: Nexus)\n please install the prerequisite mod: Arknights: Nexus\n[https://steamcommunity.com/sharedfiles/filedetails/?id=3677284770]")
+if ArkTargeting == nil then
+  print("[Chongyue] 请升级源枢以启用技能索敌。 Update Arknights: Nexus to enable skill targeting.")
+end
 --ww
 PrefabFiles = {
   "chongyue",
