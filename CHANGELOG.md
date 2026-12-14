@@ -1,5 +1,11 @@
 # 版本更新记录
 
+## v2.2.5 (2026-12-14)
+
+- 修复重岳的技能语音与技能音效不受游戏“音效”音量滑块与暂停静音控制的问题，并优化音频包体积。
+---
+- Fixed Chongyue's skill voices and skill sound effects ignoring the in-game SFX volume slider and pause muting, and reduced sound bank size.
+
 ## v2.2.4 (2026-11-29)
 
 - 修复二技能的标记、浮空和范围伤害，以及三技能的范围伤害和延迟追击误伤友军的问题。

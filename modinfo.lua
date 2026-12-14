@@ -19,31 +19,23 @@ name = T({
     zh = "重岳",
     en = "Chongyue",
 })
-version = "2.2.4" -- 版本号
+version = "2.2.5" -- 版本号
 
 -- 版本更新说明（由发布脚本自动维护，请勿手动编辑）
 local UPDATE_EN = [[
+v2.2.5 (2026-12-14)
+- Fixed Chongyue's skill voices and skill sound effects ignoring the in-game SFX volume slider and pause muting, and reduced sound bank size.
+---
 v2.2.4 (2026-11-29)
 - Fixed allies being marked, launched, or damaged by Skill 2, or hit by Skill 3's area damage and delayed follow-up strikes.
----
-v2.2.3 (2026-11-28)
-- Fixed skill voice lines sometimes going silent during consecutive casts and corrected unarmed attack animations in multiplayer.
-- Fixed Skill 1 charge stacks after loading a save and earlier attacks consuming the next skill use.
-- Skill 2 now applies its full bonus damage to targets already marked by An End to War and restores pre-cast controls and invincibility when it ends.
-- Fixed missed attacks incorrectly triggering or consuming Skill 3, as well as issues with its automatic follow-up attacks, range indicator, and stack visuals.
-- Fixed QZBS restoration after loading, hunger-based drain, and ghost-mode display, corrected talent-based skill recharge on kills, and updated Elite promotion hints.
 ]]
 
 local UPDATE_ZH = [[
+v2.2.5 (2026-12-14)
+- 修复重岳的技能语音与技能音效不受游戏“音效”音量滑块与暂停静音控制的问题，并优化音频包体积。
+---
 v2.2.4 (2026-11-29)
 - 修复二技能的标记、浮空和范围伤害，以及三技能的范围伤害和延迟追击误伤友军的问题。
----
-v2.2.3 (2026-11-28)
-- 修复连续施放技能时语音可能漏播的问题，并修正联机时空手攻击的动画。
-- 修复一技能强化层数的读档恢复，以及上一次攻击误耗下一次技能次数的问题。
-- 二技能对已有「止戈」标记的目标结算完整追加伤害，结束时恢复施放前的操作和无敌状态。
-- 修复三技能空挥误触发或消耗次数的问题，以及自动追击、范围提示和层数光效异常。
-- 修复百式读档、饥饿衰减和幽灵状态下的显示，修正天赋击杀回能判定，并更新精英化解锁提示。
 ]]
 
 description = T({
